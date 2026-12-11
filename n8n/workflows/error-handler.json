@@ -1,0 +1,48 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed runs land here. They are also kept in n8n's Executions list.\nconst { workflow, execution } = $json;\nconst summary = {\n  workflow: workflow?.name,\n  executionId: execution?.id,\n  url: execution?.url,\n  failedNode: execution?.lastNodeExecuted,\n  error: execution?.error?.message,\n};\nconsole.log('[lendloop] workflow failed', JSON.stringify(summary));\n// Production: alert a channel here (Slack, email, PagerDuty) with a real credential.\nreturn [{ json: summary }];\n"
+      },
+      "name": "Log failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "active": false
+}
