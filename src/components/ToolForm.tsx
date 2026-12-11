@@ -1,63 +1,173 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { CATEGORIES, CONDITIONS, type Category, type Condition } from "../../convex/model";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { LocateFixed, MapPin } from "lucide-react";
+import { CATEGORIES, CONDITIONS, type Category, type Condition, type Location } from "../../convex/model";
+import { PickerMap, useMyLocation } from "@/components/map";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
-export type ToolInput = { name: string; category: Category; condition: Condition; description: string };
+export type ToolInput = { name: string; category: Category; condition: Condition; description: string; location?: Location };
 
 const blank: ToolInput = { name: "", category: "power_tools", condition: "good", description: "" };
 
-export function ToolForm({
-  initial = blank,
+// Add or edit a tool in a dialog. `onSubmit` returns true when saved, which closes the dialog.
+export function ToolDialog({
+  trigger,
+  title,
+  description,
   submitLabel,
-  busy,
+  initial = blank,
   onSubmit,
-  onCancel,
 }: {
-  initial?: ToolInput;
+  trigger: ReactNode;
+  title: string;
+  description: string;
   submitLabel: string;
-  busy: boolean;
+  initial?: ToolInput;
   onSubmit: (input: ToolInput) => Promise<boolean>;
-  onCancel?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [input, setInput] = useState(initial);
+  const [busy, setBusy] = useState(false);
   const set = <K extends keyof ToolInput>(key: K, value: ToolInput[K]) => setInput((prev) => ({ ...prev, [key]: value }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if ((await onSubmit(input)) && !onCancel) setInput(blank);
+    setBusy(true);
+    const ok = await onSubmit({ ...input, name: input.name.trim(), description: input.description.trim() });
+    setBusy(false);
+    if (ok) setOpen(false);
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm sm:col-span-2">
-        Name
-        <input className="field mt-1" required minLength={2} maxLength={80} value={input.name} onChange={(e) => set("name", e.target.value)} placeholder="Cordless drill" />
-      </label>
-      <label className="text-sm">
-        Category
-        <select className="field mt-1" value={input.category} onChange={(e) => set("category", e.target.value as Category)}>
-          {Object.entries(CATEGORIES).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm">
-        Condition
-        <select className="field mt-1" value={input.condition} onChange={(e) => set("condition", e.target.value as Condition)}>
-          {Object.entries(CONDITIONS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm sm:col-span-2">
-        Short description
-        <textarea className="field mt-1" rows={2} maxLength={500} value={input.description} onChange={(e) => set("description", e.target.value)} placeholder="18V, two batteries, charger included." />
-      </label>
-      <div className="flex gap-2 sm:col-span-2">
-        <button className="btn-primary" disabled={busy}>{submitLabel}</button>
-        {onCancel && <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setInput(initial);
+      }}
+    >
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+        <form onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          <FieldGroup className="my-6">
+            <Field>
+              <FieldLabel htmlFor="tool-name">Name</FieldLabel>
+              <Input
+                id="tool-name"
+                required
+                minLength={2}
+                maxLength={80}
+                value={input.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="Cordless drill"
+                autoFocus
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="tool-category">Category</FieldLabel>
+                <Select value={input.category} onValueChange={(v) => set("category", v as Category)}>
+                  <SelectTrigger id="tool-category" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(CATEGORIES).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="tool-condition">Condition</FieldLabel>
+                <Select value={input.condition} onValueChange={(v) => set("condition", v as Condition)}>
+                  <SelectTrigger id="tool-condition" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(CONDITIONS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <Field>
+              <FieldLabel htmlFor="tool-description">Short description</FieldLabel>
+              <Textarea
+                id="tool-description"
+                rows={3}
+                maxLength={500}
+                value={input.description}
+                onChange={(e) => set("description", e.target.value)}
+                placeholder="18V, two batteries, charger included."
+              />
+            </Field>
+            <LocationField value={input.location} onChange={(location) => set("location", location)} />
+          </FieldGroup>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving..." : submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LocationField({ value, onChange }: { value: Location | undefined; onChange: (location: Location) => void }) {
+  const { status, locate } = useMyLocation();
+  return (
+    <Field>
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel>Pickup spot</FieldLabel>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={status === "asking"}
+          onClick={() => locate(onChange)}
+        >
+          <LocateFixed /> {status === "asking" ? "Locating..." : "Use my location"}
+        </Button>
       </div>
-    </form>
+      <div className="h-48 overflow-hidden rounded-lg border">
+        <PickerMap value={value} onChange={onChange} />
+      </div>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <MapPin className="size-3.5" />
+        {status === "denied"
+          ? "Location access was blocked. Click the map instead."
+          : "Click the map to drop a pin. Neighbours see an area within about 100 m, never your exact address."}
+      </p>
+    </Field>
   );
 }

@@ -44,3 +44,15 @@ export const vCondition = literals(Object.keys(CONDITIONS) as Condition[]);
 export const vLoanStatus = literals(LOAN_STATUSES);
 export const vLoanEvent = literals(LOAN_EVENTS);
 export const vAutomationKind = literals(AUTOMATION_KINDS);
+
+// Where a tool can be picked up. Stored rounded (see roundLocation), never the exact address.
+export const vLocation = v.object({ lat: v.number(), lng: v.number() });
+export type Location = { lat: number; lng: number };
+
+// 3 decimals is about 100 m: enough to find tools nearby without pinpointing anyone's home.
+export function roundLocation({ lat, lng }: Location): Location {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    throw new Error("Invalid location.");
+  }
+  return { lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000 };
+}

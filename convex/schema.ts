@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vAutomationKind, vCategory, vCondition, vLoanStatus } from "./model";
+import { vAutomationKind, vCategory, vCondition, vLoanEvent, vLoanStatus, vLocation } from "./model";
 
 export default defineSchema({
   // Created on a user's first write. No email or other contact details are stored.
@@ -8,6 +8,7 @@ export default defineSchema({
     tokenIdentifier: v.string(),
     clerkUserId: v.string(),
     name: v.string(),
+    imageUrl: v.optional(v.string()), // profile photo from Clerk (or a bundled one for demo users)
     trustedLender: v.boolean(),
   }).index("by_token", ["tokenIdentifier"]),
 
@@ -17,6 +18,7 @@ export default defineSchema({
     category: vCategory,
     condition: vCondition,
     description: v.string(),
+    location: v.optional(vLocation), // rounded to ~100 m on write
   })
     .index("by_owner", ["ownerId"])
     .index("by_category", ["category"]),
@@ -36,6 +38,16 @@ export default defineSchema({
     .index("by_borrower", ["borrowerId"])
     .index("by_lender", ["lenderId"])
     .index("by_status_end", ["status", "endDate"]),
+
+  // In-app notifications (the bell). Written alongside every n8n event, so they work even when n8n is down.
+  notifications: defineTable({
+    userId: v.id("users"),
+    loanId: v.id("loans"),
+    event: vLoanEvent,
+    title: v.string(),
+    body: v.string(),
+    read: v.boolean(),
+  }).index("by_user", ["userId"]),
 
   // What the n8n workflows did for a loan. idempotencyKey is unique per action.
   automationEvents: defineTable({

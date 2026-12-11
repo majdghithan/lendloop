@@ -10,9 +10,37 @@ const BACKOFF_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000]; // wait before att
 
 export const eventId = (event: LoanEvent, loanId: Id<"loans">) => `${event}:${loanId}`;
 
-// Called from mutations. The scheduler only runs it if the mutation commits.
-export function notifyLoanEvent(ctx: MutationCtx, loanId: Id<"loans">, event: LoanEvent) {
-  return ctx.scheduler.runAfter(0, internal.notify.send, { loanId, event, attempt: 1 });
+// Called from mutations: writes the in-app notification and schedules the n8n call.
+// Both only happen if the mutation commits.
+export async function notifyLoanEvent(ctx: MutationCtx, loanId: Id<"loans">, event: LoanEvent) {
+  const loan = await ctx.db.get(loanId);
+  if (loan) {
+    // A new request goes to the lender; every later change goes to the borrower (same rule as n8n).
+    const [lender, borrower] = await Promise.all([ctx.db.get(loan.lenderId), ctx.db.get(loan.borrowerId)]);
+    const text = inAppText(event, loan.toolName, lender?.name ?? "The lender", borrower?.name ?? "A neighbour");
+    await ctx.db.insert("notifications", {
+      userId: event === "requested" ? loan.lenderId : loan.borrowerId,
+      loanId,
+      event,
+      ...text,
+      body: `${text.body} (${loan.startDate === loan.endDate ? loan.startDate : `${loan.startDate} to ${loan.endDate}`})`,
+      read: false,
+    });
+  }
+  await ctx.scheduler.runAfter(0, internal.notify.send, { loanId, event, attempt: 1 });
+}
+
+export function inAppText(event: LoanEvent, tool: string, lender: string, borrower: string) {
+  switch (event) {
+    case "requested":
+      return { title: `${borrower} wants to borrow your ${tool}`, body: "Approve or decline it under Incoming." };
+    case "approved":
+      return { title: `${lender} approved your request`, body: `You can pick up the ${tool}.` };
+    case "declined":
+      return { title: `Request for ${tool} declined`, body: `${lender} can't lend it this time.` };
+    case "returned":
+      return { title: `${tool} marked as returned`, body: `Thanks for borrowing from ${lender}.` };
+  }
 }
 
 // Exactly what n8n needs to notify one person, nothing more: no emails, no other party.

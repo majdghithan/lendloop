@@ -35,18 +35,20 @@ export async function currentUser(ctx: QueryCtx): Promise<Doc<"users"> | null> {
 export async function ensureUser(ctx: MutationCtx): Promise<Doc<"users">> {
   const identity = await requireIdentity(ctx);
   const name = displayName(identity);
+  const imageUrl = identity.pictureUrl;
   const existing = await ctx.db
     .query("users")
     .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
     .unique();
   if (existing) {
-    if (existing.name !== name) await ctx.db.patch(existing._id, { name });
-    return { ...existing, name };
+    if (existing.name !== name || existing.imageUrl !== imageUrl) await ctx.db.patch(existing._id, { name, imageUrl });
+    return { ...existing, name, imageUrl };
   }
   const id = await ctx.db.insert("users", {
     tokenIdentifier: identity.tokenIdentifier,
     clerkUserId: identity.subject,
     name,
+    imageUrl,
     trustedLender: false,
   });
   return (await ctx.db.get(id))!;

@@ -7,10 +7,30 @@ them for a date range, the owner approves or declines and later marks the tool a
 workflows sit next to the app: one tells people when a request changes, the other chases overdue loans
 every morning.
 
-- **Next.js 16** (App Router, TypeScript, Tailwind 4)
+- **Next.js 16** (App Router, TypeScript, Tailwind 4, shadcn/ui)
 - **Clerk** for sign-in
 - **Convex** for data, backend logic and authorisation
 - **n8n** (self-hosted with Docker) for the two workflows plus an error handler
+
+## Quick start
+
+Already have the env files (`.env.local` and `n8n/.env`)? Then:
+
+```bash
+npm install
+npx convex dev            # terminal 1: syncs the backend
+npm run dev               # terminal 2: http://localhost:3000
+npm run seed              # once: 6 neighbours, 12 tools around Ramallah, loans in every state
+```
+
+Then sign in, list one tool, and run the seed again with your Clerk user id. That gives your own account
+incoming requests, an approved loan and unread notifications to click through:
+
+```bash
+npx convex run seed:demo '{"clerkUserId": "user_..."}'
+```
+
+Starting from nothing? Follow [Local setup](#local-setup) below (about 10 minutes).
 
 ---
 
@@ -36,11 +56,14 @@ every morning.
 
 | Page | What it does |
 | --- | --- |
-| `/tools` | Every listing with its availability, condition, the lender's first name and a Trusted Lender badge. Filter by category. Request a tool for a date range. |
-| `/listings` | List a tool (name, category, condition, short description), edit it, delete it. |
+| `/tools` | Photo category tiles to filter, then every listing as a photo card with availability, condition, the lender's photo and name, and a Trusted Lender badge. **Map view** shows pickup spots; **Sort by distance** uses your location. Request a tool by picking dates on a calendar. |
+| `/listings` | List a tool (name, category, condition, short description, **pickup spot on a map**), edit it, delete it. |
 | `/requests` | Your borrow requests and their status, plus automation activity ("Reminder sent 2 days ago"). |
 | `/incoming` | Requests on your tools: approve, decline, mark returned. Same activity line. |
 | `/admin` | Admins only: mark lenders as Trusted Lender and see all loans. Admins also get a "Remove listing" button on `/tools`. |
+
+**Everywhere:** a notification bell (requests, approvals, declines, returns, with an unread count) and
+a **Get the app** button. LendLoop is an installable PWA, and it offers to install itself once on first visit.
 
 A tool is **on loan** from the start date of an approved loan until the lender marks it returned. An
 approved loan past its end date is **overdue**.
@@ -70,7 +93,7 @@ npm install
 
 3. Create a JWT template named **`convex`**. Convex checks its `aud`, and the `role` claim is how admins
    are recognised (see [Admin role](#admin-role)). Either in the dashboard (**Configure > JWT templates >
-   New template > Convex**, then add the `name` and `role` claims) or with the CLI:
+   New template > Convex**, then add the `name`, `role` and `picture` claims) or with the CLI:
 
    ```bash
    npx clerk@latest api /jwt_templates -X POST --yes -d '{
@@ -79,7 +102,8 @@ npm install
      "claims": {
        "aud": "convex",
        "name": "{{user.first_name}}",
-       "role": "{{user.public_metadata.role}}"
+       "role": "{{user.public_metadata.role}}",
+       "picture": "{{user.image_url}}"
      }
    }'
    ```
@@ -158,10 +182,14 @@ nothing is lost silently.
 npm run dev    # http://localhost:3000
 ```
 
-Optional demo data (two users, two tools, one overdue loan) for trying the reminder workflow:
+Load the demo data: six neighbours with profile photos, twelve tools spread around Ramallah, and loans in
+every state, including one overdue loan for the reminder workflow. Running it again replaces the
+previous demo data and leaves real users' own tools alone.
 
 ```bash
-npx convex run seed:demo
+npm run seed
+# or, to also give your own account requests, a loan and notifications to look at:
+npx convex run seed:demo '{"clerkUserId": "user_..."}'
 ```
 
 ### Admin role
@@ -241,7 +269,7 @@ file is git-ignored. No secret is in the code or in the exported workflow JSON: 
 
 ```
 convex/
-  schema.ts            users, tools, loans, automationEvents
+  schema.ts            users, tools, loans, notifications, automationEvents
   model.ts             categories, conditions, statuses: shared by schema and UI
   lib/auth.ts          requireIdentity, requireAdmin, isAdmin, ensureUser
   lib/hmac.ts          sign / verify (Web Crypto), used both ways
@@ -249,7 +277,8 @@ convex/
   tools.ts             public list, list with filter, my listings, create / update / remove
   loans.ts             request, decide, markReturned, my requests, incoming, all (admin)
   users.ts             me, lenders (admin), setTrusted (admin)
-  notify.ts            builds the minimal payload, signs it, sends it, retries
+  notify.ts            in-app notification + n8n payload: signs it, sends it, retries
+  notifications.ts     the bell: my notifications, mark read
   automation.ts        idempotent write-back, overdue query
   http.ts              the two n8n endpoints
   seed.ts              demo data (internal only)
@@ -257,7 +286,11 @@ src/
   proxy.ts             Clerk on every request; signed-out visits to app pages redirect to sign-in
   app/page.tsx         public landing page
   app/(app)/...        signed-in pages
-  components/          provider, tool form, small UI pieces
+  app/manifest.ts      PWA manifest (public/sw.js is the service worker)
+  components/ui/       shadcn/ui components
+  components/map/      Leaflet maps, loaded client-only
+  components/          tool dialog, request dialog, category tiles, bell, install modal, avatars
+public/images/         category photos and demo avatars (licences in public/images/CREDITS.md)
 n8n/
   docker-compose.yml   n8n (+ optional Cloudflare quick tunnel)
   workflows/*.json     the exported workflows
@@ -265,9 +298,12 @@ n8n/
 
 ### Data model
 
-- **users**: `tokenIdentifier`, `clerkUserId`, `name` (first name), `trustedLender`. A row is created on
-  a user's first write. No email, phone or address is stored.
-- **tools**: owner, name, category, condition, description.
+- **users**: `tokenIdentifier`, `clerkUserId`, `name` (first name), `imageUrl` (Clerk profile photo),
+  `trustedLender`. A row is created on a user's first write. No email, phone or address is stored.
+- **tools**: owner, name, category, condition, description, optional `location` (pickup spot, rounded
+  to 3 decimals, about 100 m, on the server before it is stored).
+- **notifications**: user, loan, event, title, body, `read`. Written in the same mutation as the loan
+  change, so the bell works even when n8n is down.
 - **loans**: tool, a snapshot of the tool name, lender, borrower, `startDate`, `endDate` (inclusive,
   `YYYY-MM-DD` in UTC so they sort as strings), `status` (`pending | approved | declined | returned`).
 - **automationEvents**: loan, `kind` (`notification_sent | notification_failed | reminder_sent |
@@ -324,7 +360,7 @@ The `proxy.ts` redirect and the hidden Admin tab are only for a nicer experience
 - The public page gets only `name` and `category`, and only for tools available now. No ids, no owner.
 - Signed-in users see a lender's first name and the Trusted Lender badge, nothing else. Owner user ids
   never leave the backend.
-- Clerk's JWT template sends only `name` (first name) and `role` on top of the standard claims. No email.
+- Clerk's JWT template sends only `name` (first name), `role` and `picture` (profile photo URL) on top of the standard claims. No email.
 - Convex never stores emails, so it can't leak them. Payloads to n8n contain exactly what one message
   needs: event, loan id, the recipient's Clerk user id and first name, tool name and dates. The other
   party is never included. A real sender would look up the contact address in Clerk with its own
@@ -427,3 +463,14 @@ those pages is covered by the tests above.
   photos, messaging between lender and borrower, neighbourhood scoping.
 - **Production Clerk and Convex instances**, Clerk's production domain as the issuer, CI running the
   tests on every pull request, and Sentry or similar on both sides.
+
+---
+
+## Images and maps
+
+- Category photos and demo avatars are free-licence images (CC0, public domain or CC BY) from Wikimedia
+  Commons and Openverse. Each one's author, licence and source is in
+  [`public/images/CREDITS.md`](public/images/CREDITS.md). The avatars are placeholders for the demo
+  accounts; real users show their own Clerk profile photo.
+- Maps use Leaflet with OpenStreetMap tiles. OSM's tile servers are fine for a demo but not for heavy
+  production traffic, so in production I'd switch to a hosted tile provider (MapTiler, Stadia, Mapbox).

@@ -125,7 +125,9 @@ async function present(ctx: QueryCtx, loan: Doc<"loans">) {
     status: loan.status,
     overdue: loan.status === "approved" && loan.endDate < today(),
     lenderName: lender?.name ?? "Neighbour",
+    lenderImage: lender?.imageUrl,
     borrowerName: borrower?.name ?? "Neighbour",
+    borrowerImage: borrower?.imageUrl,
     activity: events.map((e) => ({ kind: e.kind, at: e.at })),
   };
 }

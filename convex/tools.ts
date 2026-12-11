@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { currentUser, ensureUser, isAdmin, requireIdentity } from "./lib/auth";
 import { today } from "./lib/dates";
-import { vCategory, vCondition } from "./model";
+import { roundLocation, vCategory, vCondition, vLocation } from "./model";
 import { notifyLoanEvent } from "./notify";
 
 const LIST_LIMIT = 200;
@@ -32,26 +33,43 @@ export const publicList = query({
   },
 });
 
+// Paginated, newest first. The client loads more with usePaginatedQuery.
 export const list = query({
-  args: { category: v.optional(vCategory) },
-  handler: async (ctx, { category }) => {
+  args: { category: v.optional(vCategory), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { category, paginationOpts }) => {
     const me = await currentUser(ctx);
     const day = today();
-    const tools = category
-      ? await ctx.db.query("tools").withIndex("by_category", (q) => q.eq("category", category)).order("desc").take(LIST_LIMIT)
-      : await ctx.db.query("tools").order("desc").take(LIST_LIMIT);
-    return Promise.all(
-      tools.map(async (tool) => {
+    const result = await (category
+      ? ctx.db.query("tools").withIndex("by_category", (q) => q.eq("category", category))
+      : ctx.db.query("tools")
+    )
+      .order("desc")
+      .paginate(paginationOpts);
+    const page = await Promise.all(
+      result.page.map(async (tool) => {
         const owner = await ctx.db.get(tool.ownerId);
         return {
           ...withoutOwner(tool),
           available: !(await isOnLoan(ctx, tool._id, day)),
           isMine: me?._id === tool.ownerId,
           // Only a first name and the trust badge; nothing that identifies or locates the lender.
-          owner: { name: owner?.name ?? "Neighbour", trustedLender: owner?.trustedLender ?? false },
+          owner: { name: owner?.name ?? "Neighbour", imageUrl: owner?.imageUrl, trustedLender: owner?.trustedLender ?? false },
         };
       }),
     );
+    return { ...result, page };
+  },
+});
+
+// Tool count per category, for the category tiles.
+// ponytail: reads up to LIST_LIMIT rows; switch to the Convex aggregate component if listings grow past that.
+export const categoryCounts = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireIdentity(ctx);
+    const counts: Partial<Record<Doc<"tools">["category"], number>> = {};
+    for (const tool of await ctx.db.query("tools").take(LIST_LIMIT)) counts[tool.category] = (counts[tool.category] ?? 0) + 1;
+    return counts;
   },
 });
 
@@ -73,14 +91,21 @@ const toolFields = {
   category: vCategory,
   condition: vCondition,
   description: v.string(),
+  location: v.optional(vLocation),
 };
 
-function clean(fields: { name: string; description: string }) {
+function clean(fields: { name: string; description: string; location?: { lat: number; lng: number } }) {
   const name = fields.name.trim();
   const description = fields.description.trim();
   if (name.length < 2 || name.length > 80) throw new ConvexError("Name must be 2 to 80 characters.");
   if (description.length > 500) throw new ConvexError("Description must be at most 500 characters.");
-  return { name, description };
+  let location;
+  try {
+    location = fields.location && roundLocation(fields.location);
+  } catch {
+    throw new ConvexError("That pickup location is not valid.");
+  }
+  return { name, description, location };
 }
 
 export const create = mutation({
@@ -133,6 +158,6 @@ export const remove = mutation({
 
 // The owner's user id never leaves the backend.
 function withoutOwner(tool: Doc<"tools">) {
-  const { _id, _creationTime, name, category, condition, description } = tool;
-  return { _id, _creationTime, name, category, condition, description };
+  const { _id, _creationTime, name, category, condition, description, location } = tool;
+  return { _id, _creationTime, name, category, condition, description, location };
 }

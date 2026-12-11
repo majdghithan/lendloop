@@ -1,17 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { Download } from "lucide-react";
 import { UserButton } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { Loading } from "@/components/ui";
+import { ListSkeleton } from "@/components/shared";
+import { InstallApp } from "@/components/InstallApp";
+import { Footer } from "@/components/Footer";
+import { Logo } from "@/components/Logo";
+import { NotificationsBell } from "@/components/NotificationsBell";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/tools", label: "All tools" },
   { href: "/listings", label: "My listings" },
   { href: "/requests", label: "My requests" },
-  { href: "/incoming", label: "Incoming requests" },
+  { href: "/incoming", label: "Incoming" },
 ];
 
 function Nav() {
@@ -19,45 +27,65 @@ function Nav() {
   const me = useQuery(api.users.me);
   const items = me?.isAdmin ? [...links, { href: "/admin", label: "Admin" }] : links;
   return (
-    <nav className="flex flex-wrap gap-1">
-      {items.map((link) => (
-        <Link
-          key={link.href}
-          href={link.href}
-          className={`rounded-md px-3 py-1.5 text-sm ${
-            pathname.startsWith(link.href) ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"
-          }`}
-        >
-          {link.label}
-        </Link>
-      ))}
+    <nav className="-mb-px flex gap-6 overflow-x-auto">
+      {items.map((link) => {
+        const active = pathname.startsWith(link.href);
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "whitespace-nowrap border-b-2 py-3 text-sm font-medium transition-colors",
+              active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const [installOpen, setInstallOpen] = useState(false);
   return (
-    <div className="mx-auto max-w-4xl px-6 py-6">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <Link href="/" className="text-lg font-semibold text-emerald-700">
-          LendLoop
-        </Link>
-        <UserButton />
-      </header>
-      <AuthLoading>
-        <Loading />
-      </AuthLoading>
-      <Unauthenticated>
-        <p className="text-sm text-stone-600">
-          Your session could not be verified with the backend. Try signing out and in again.
-        </p>
-      </Unauthenticated>
-      <Authenticated>
-        <div className="mb-8">
-          <Nav />
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
+          <Logo />
+          <div className="flex items-center gap-1.5">
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setInstallOpen(true)}>
+              <Download /> Get the app
+            </Button>
+            <Authenticated>
+              <NotificationsBell />
+            </Authenticated>
+            <span className="ml-1.5 flex">
+              <UserButton />
+            </span>
+          </div>
         </div>
-        {children}
-      </Authenticated>
+        <Authenticated>
+          <div className="mx-auto max-w-5xl px-6">
+            <Nav />
+          </div>
+        </Authenticated>
+      </header>
+      <main className="mx-auto max-w-5xl px-6 py-10">
+        <AuthLoading>
+          <ListSkeleton grid rows={4} />
+        </AuthLoading>
+        <Unauthenticated>
+          <p className="text-sm text-muted-foreground">
+            Your session could not be verified with the backend. Try signing out and in again.
+          </p>
+        </Unauthenticated>
+        <Authenticated>{children}</Authenticated>
+      </main>
+      <Footer />
+      <InstallApp open={installOpen} onOpenChange={setInstallOpen} />
     </div>
   );
 }

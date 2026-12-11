@@ -1,103 +1,193 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMemo, useState } from "react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { BadgeCheck, LayoutGrid, LocateFixed, Map as MapIcon, MapPin, PackageSearch, X } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
-import type { Id } from "../../../../convex/_generated/dataModel";
 import { CATEGORIES, CONDITIONS, type Category } from "../../../../convex/model";
-import { Badge, Empty, ErrorText, Loading, PageTitle, useRun } from "@/components/ui";
+import { CategoryTiles, categoryImage } from "@/components/CategoryTiles";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { RequestDialog } from "@/components/RequestDialog";
+import { UserAvatar } from "@/components/UserAvatar";
+import { distanceKm, formatDistance, ToolsMap, useMyLocation } from "@/components/map";
+import { EmptyState, ListSkeleton, PageHeader, StatusBadge, useRun } from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+type Tool = FunctionReturnType<typeof api.tools.list>["page"][number];
+
+const PAGE_SIZE = 9;
 
 export default function ToolsPage() {
   const [category, setCategory] = useState<Category | "">("");
-  const tools = useQuery(api.tools.list, category ? { category } : {});
+  const [view, setView] = useState<"grid" | "map">("grid");
+  // Filtering happens on the server; changing the category restarts pagination.
+  const { results, status: pageStatus, loadMore } = usePaginatedQuery(api.tools.list, category ? { category } : {}, { initialNumItems: PAGE_SIZE });
+  const counts = useQuery(api.tools.categoryCounts) ?? {};
   const me = useQuery(api.users.me);
-  const remove = useMutation(api.tools.remove);
-  const { run, error } = useRun();
+  const { location: you, status, locate } = useMyLocation();
+  const loading = pageStatus === "LoadingFirstPage";
+  const total = category ? counts[category] : Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+
+  // Distance sort applies to the tools loaded so far.
+  const tools = useMemo(() => {
+    const list = results;
+    if (!you) return list;
+    return [...list].sort((a, b) => (a.location ? distanceKm(you, a.location) : 1e9) - (b.location ? distanceKm(you, b.location) : 1e9));
+  }, [results, you]);
 
   return (
     <>
-      <PageTitle hint="Everything your neighbours are lending.">All tools</PageTitle>
-      <label className="mb-6 flex items-center gap-2 text-sm">
-        Category
-        <select className="field w-auto" value={category} onChange={(e) => setCategory(e.target.value as Category | "")}>
-          <option value="">All categories</option>
-          {Object.entries(CATEGORIES).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <ErrorText error={error} />
-      {tools === undefined ? (
-        <Loading />
+      <PageHeader
+        title="All tools"
+        description="Everything your neighbours are lending. Pick a category or browse the map."
+        action={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => locate()} disabled={status === "asking"}>
+              <LocateFixed /> {you ? "Near you" : status === "asking" ? "Locating..." : "Sort by distance"}
+            </Button>
+            <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as "grid" | "map")} aria-label="View">
+              <ToggleGroupItem value="grid" aria-label="Grid">
+                <LayoutGrid />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="map" aria-label="Map">
+                <MapIcon />
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        }
+      />
+
+      <CategoryTiles counts={counts} selected={category} onSelect={setCategory} />
+
+      <div className="mt-8 mb-4 flex items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {category ? CATEGORIES[category] : "Everything"}
+          {total !== undefined && <span className="ml-2 text-sm font-normal text-muted-foreground">{total}</span>}
+        </h2>
+        {category && (
+          <Button variant="ghost" size="sm" onClick={() => setCategory("")}>
+            <X /> Clear filter
+          </Button>
+        )}
+      </div>
+      {status === "denied" && (
+        <p className="mb-4 text-sm text-muted-foreground">Location access was blocked, so tools are shown newest first.</p>
+      )}
+
+      {loading ? (
+        <ListSkeleton grid rows={4} />
       ) : tools.length === 0 ? (
-        <Empty>No tools in this category yet.</Empty>
+        <EmptyState icon={PackageSearch} title="Nothing here yet">
+          No tools in this category. Try another one, or list something yourself.
+        </EmptyState>
+      ) : view === "map" ? (
+        <div className="h-[560px] overflow-hidden rounded-2xl border">
+          <ToolsMap
+            you={you}
+            tools={tools
+              .filter((t) => t.location)
+              .map((t) => ({ id: t._id, location: t.location!, available: t.available, popup: <MapPopup tool={t} you={you} /> }))}
+          />
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {tools.map((tool) => (
-            <li key={tool._id} className="card flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-medium">{tool.name}</span>
-                {tool.available ? <Badge tone="green">Available</Badge> : <Badge tone="amber">On loan</Badge>}
-              </div>
-              <p className="text-xs text-stone-500">
-                {CATEGORIES[tool.category]} &middot; {CONDITIONS[tool.condition]}
-              </p>
-              {tool.description && <p className="text-sm text-stone-700">{tool.description}</p>}
-              <p className="flex items-center gap-2 text-xs text-stone-500">
-                Lent by {tool.isMine ? "you" : tool.owner.name}
-                {tool.owner.trustedLender && <Badge tone="blue">Trusted Lender</Badge>}
-              </p>
-              <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                {!tool.isMine && <RequestForm toolId={tool._id} />}
-                {me?.isAdmin && (
-                  <button
-                    className="btn-danger"
-                    onClick={() => confirm(`Remove "${tool.name}" for everyone?`) && run(() => remove({ toolId: tool._id }))}
-                  >
-                    Remove listing
-                  </button>
-                )}
-              </div>
+            <li key={tool._id}>
+              <ToolCard tool={tool} you={you} isAdmin={!!me?.isAdmin} />
             </li>
           ))}
         </ul>
+      )}
+      {!loading && tools.length > 0 && pageStatus !== "Exhausted" && (
+        <div className="mt-8 flex flex-col items-center gap-2">
+          <Button variant="outline" onClick={() => loadMore(PAGE_SIZE)} disabled={pageStatus === "LoadingMore"}>
+            {pageStatus === "LoadingMore" ? "Loading..." : "Load more tools"}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Showing {tools.length}
+            {total ? ` of ${total}` : ""}
+          </p>
+        </div>
       )}
     </>
   );
 }
 
-function RequestForm({ toolId }: { toolId: Id<"tools"> }) {
-  const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
-  const [startDate, setStart] = useState(today);
-  const [endDate, setEnd] = useState(today);
-  const request = useMutation(api.loans.request);
-  const { run, busy, error } = useRun();
-
-  if (done) return <p className="text-sm text-emerald-700">Request sent. Track it under My requests.</p>;
-  if (!open) return <button className="btn-primary" onClick={() => setOpen(true)}>Request to borrow</button>;
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (await run(() => request({ toolId, startDate, endDate }))) setDone(true);
-  }
-
+function ToolCard({ tool, you, isAdmin }: { tool: Tool; you: { lat: number; lng: number } | null; isAdmin: boolean }) {
+  const remove = useMutation(api.tools.remove);
+  const { run, busy } = useRun();
   return (
-    <form onSubmit={submit} className="w-full">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs">
-          From
-          <input type="date" className="field mt-1" min={today} required value={startDate} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="text-xs">
-          Until
-          <input type="date" className="field mt-1" min={startDate} required value={endDate} onChange={(e) => setEnd(e.target.value)} />
-        </label>
-        <button className="btn-primary" disabled={busy}>Send request</button>
-        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+    <Card className="h-full gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md">
+      <div className="relative aspect-[16/10] bg-muted">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local, already sized */}
+        <img src={categoryImage(tool.category)} alt="" className="h-full w-full object-cover" />
+        <span className="absolute top-3 left-3">
+          {tool.available ? <StatusBadge tone="green">Available</StatusBadge> : <StatusBadge tone="amber">On loan</StatusBadge>}
+        </span>
+        {you && tool.location && (
+          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm">
+            <MapPin className="size-3" /> {formatDistance(distanceKm(you, tool.location))}
+          </span>
+        )}
       </div>
-      <ErrorText error={error} />
-    </form>
+      <div className="flex flex-1 flex-col gap-2 p-5">
+        <div>
+          <p className="font-semibold leading-tight">{tool.name}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {CATEGORIES[tool.category]} · {CONDITIONS[tool.condition]}
+          </p>
+        </div>
+        {tool.description && <p className="line-clamp-2 text-sm text-muted-foreground">{tool.description}</p>}
+        <div className="mt-auto flex items-center gap-2 pt-3">
+          <UserAvatar name={tool.owner.name} imageUrl={tool.owner.imageUrl} className="size-7" />
+          <span className="text-sm">{tool.isMine ? "You" : tool.owner.name}</span>
+          {tool.owner.trustedLender && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-700" title="Trusted Lender">
+              <BadgeCheck className="size-4" /> Trusted
+            </span>
+          )}
+        </div>
+      </div>
+      {(!tool.isMine || isAdmin) && (
+        <div className="flex gap-2 border-t bg-muted/30 px-5 py-3">
+          {!tool.isMine && <RequestDialog toolId={tool._id} toolName={tool.name} className="flex-1" />}
+          {isAdmin && (
+            <ConfirmButton
+              title={`Remove "${tool.name}"?`}
+              description="The listing disappears for everyone and its pending requests are declined. This can't be undone."
+              confirmLabel="Remove listing"
+              disabled={busy}
+              onConfirm={() => run(() => remove({ toolId: tool._id }), `Removed "${tool.name}"`)}
+            >
+              Remove
+            </ConfirmButton>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function MapPopup({ tool, you }: { tool: Tool; you: { lat: number; lng: number } | null }) {
+  return (
+    <div className="w-56 space-y-2 font-sans">
+      {/* eslint-disable-next-line @next/next/no-img-element -- local, already sized */}
+      <img src={categoryImage(tool.category)} alt="" className="h-24 w-full rounded-md object-cover" />
+      <div>
+        <p className="text-sm font-semibold leading-tight">{tool.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {CATEGORIES[tool.category]} · {tool.available ? "Available" : "On loan"}
+          {you && tool.location && ` · ${formatDistance(distanceKm(you, tool.location))}`}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <UserAvatar name={tool.owner.name} imageUrl={tool.owner.imageUrl} className="size-6" />
+        <span className="text-xs">{tool.isMine ? "You" : tool.owner.name}</span>
+      </div>
+      {!tool.isMine && <RequestDialog toolId={tool._id} toolName={tool.name} className="w-full" />}
+    </div>
   );
 }

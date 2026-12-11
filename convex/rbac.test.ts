@@ -15,7 +15,18 @@ describe("listings", () => {
     await expect(t.mutation(api.tools.create, drill)).rejects.toThrow(/sign in/i);
     await alice.mutation(api.tools.create, drill);
     expect(await t.query(api.tools.publicList, {})).toEqual([{ name: "Drill", category: "power_tools" }]);
-    await expect(t.query(api.tools.list, {})).rejects.toThrow(/sign in/i);
+    await expect(t.query(api.tools.list, { paginationOpts: { numItems: 20, cursor: null } })).rejects.toThrow(/sign in/i);
+  });
+
+  test("pickup locations are rounded to ~100 m and never shown publicly", async () => {
+    const { t, alice, bob } = setup();
+    await alice.mutation(api.tools.create, { ...drill, location: { lat: 31.9038462, lng: 35.2034219 } });
+    const {
+      page: [tool],
+    } = await bob.query(api.tools.list, { paginationOpts: { numItems: 20, cursor: null } });
+    expect(tool.location).toEqual({ lat: 31.904, lng: 35.203 });
+    expect(await t.query(api.tools.publicList, {})).toEqual([{ name: "Drill", category: "power_tools" }]);
+    await expect(alice.mutation(api.tools.create, { ...drill, location: { lat: 200, lng: 0 } })).rejects.toThrow(/location/);
   });
 
   test("only the owner can edit; owner or admin can remove", async () => {
@@ -91,7 +102,9 @@ describe("admin", () => {
     await expect(bob.mutation(api.users.setTrusted, { userId: lender._id, trusted: true })).rejects.toThrow(/Admins only/);
     await admin.mutation(api.users.setTrusted, { userId: lender._id, trusted: true });
 
-    const [tool] = await bob.query(api.tools.list, {});
+    const {
+      page: [tool],
+    } = await bob.query(api.tools.list, { paginationOpts: { numItems: 20, cursor: null } });
     expect(tool.owner).toEqual({ name: "Alice", trustedLender: true });
     expect(await alice.query(api.users.me, {})).toEqual({ isAdmin: false, trustedLender: true });
   });
@@ -100,5 +113,25 @@ describe("admin", () => {
     const { t } = setup();
     const sneaky = t.withIdentity({ subject: "user_x", role: "Admin " });
     await expect(sneaky.query(api.loans.all, {})).rejects.toThrow(/Admins only/);
+  });
+});
+
+describe("in-app notifications", () => {
+  test("a request notifies the lender only, and only they can mark it read", async () => {
+    const { alice, bob } = setup();
+    const toolId = await alice.mutation(api.tools.create, drill);
+    const loanId = await bob.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) });
+
+    const inbox = await alice.query(api.notifications.mine, {});
+    expect(inbox.unread).toBe(1);
+    expect(inbox.items[0].title).toMatch(/wants to borrow your Drill/);
+    expect((await bob.query(api.notifications.mine, {})).unread).toBe(0);
+
+    await expect(bob.mutation(api.notifications.markRead, { notificationId: inbox.items[0]._id })).rejects.toThrow(/not found/);
+    await alice.mutation(api.notifications.markAllRead, {});
+    expect((await alice.query(api.notifications.mine, {})).unread).toBe(0);
+
+    await alice.mutation(api.loans.decide, { loanId, decision: "approved" });
+    expect((await bob.query(api.notifications.mine, {})).items[0].title).toMatch(/approved your request/);
   });
 });

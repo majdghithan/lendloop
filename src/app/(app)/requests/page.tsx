@@ -1,22 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "convex/react";
+import { Send } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
-import { Empty, Loading, LoanRow, PageTitle } from "@/components/ui";
+import { EmptyState, ListSkeleton, LoanCard, PageHeader } from "@/components/shared";
 
 export default function MyRequestsPage() {
   const loans = useQuery(api.loans.myRequests);
   return (
     <>
-      <PageTitle hint="Tools you asked to borrow.">My requests</PageTitle>
+      <PageHeader title="My requests" description="Tools you asked to borrow." />
       {loans === undefined ? (
-        <Loading />
+        <ListSkeleton />
       ) : loans.length === 0 ? (
-        <Empty>No requests yet. Find something under All tools.</Empty>
+        <EmptyState icon={Send} title="No requests yet">
+          Find something you need under{" "}
+          <Link href="/tools" className="font-medium text-primary underline-offset-4 hover:underline">
+            All tools
+          </Link>
+          .
+        </EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className="flex flex-col gap-3">
           {loans.map((loan) => (
-            <LoanRow key={loan._id} loan={loan} who={`From ${loan.lenderName}`} />
+            <li key={loan._id}>
+              <LoanCard loan={loan} who={`From ${loan.lenderName}`} person={{ name: loan.lenderName, imageUrl: loan.lenderImage }} />
+            </li>
           ))}
         </ul>
       )}

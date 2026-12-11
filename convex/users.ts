@@ -26,7 +26,7 @@ export const lenders = query({
         .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
         .take(100);
       if (tools.length === 0) continue;
-      result.push({ _id: user._id, name: user.name, trustedLender: user.trustedLender, toolCount: tools.length });
+      result.push({ _id: user._id, name: user.name, imageUrl: user.imageUrl, trustedLender: user.trustedLender, toolCount: tools.length });
     }
     return result;
   },
