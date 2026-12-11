@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LocateFixed, MapPin } from "lucide-react";
 import { CATEGORIES, CONDITIONS, type Category, type Condition, type Location } from "../../convex/model";
@@ -43,6 +44,7 @@ export function ToolDialog({
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const t = useT();
   const set = <K extends keyof ToolInput>(key: K, value: ToolInput[K]) => setInput((prev) => ({ ...prev, [key]: value }));
 
   async function submit(e: FormEvent) {
@@ -70,7 +72,7 @@ export function ToolDialog({
           </DialogHeader>
           <FieldGroup className="my-6">
             <Field>
-              <FieldLabel htmlFor="tool-name">Name</FieldLabel>
+              <FieldLabel htmlFor="tool-name">{t("Name")}</FieldLabel>
               <Input
                 id="tool-name"
                 required
@@ -78,13 +80,13 @@ export function ToolDialog({
                 maxLength={80}
                 value={input.name}
                 onChange={(e) => set("name", e.target.value)}
-                placeholder="Cordless drill"
+                placeholder={t("Cordless drill")}
                 autoFocus
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="tool-category">Category</FieldLabel>
+                <FieldLabel htmlFor="tool-category">{t("Category")}</FieldLabel>
                 <Select value={input.category} onValueChange={(v) => set("category", v as Category)}>
                   <SelectTrigger id="tool-category" className="w-full">
                     <SelectValue />
@@ -92,14 +94,14 @@ export function ToolDialog({
                   <SelectContent>
                     {Object.entries(CATEGORIES).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        {t(label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="tool-condition">Condition</FieldLabel>
+                <FieldLabel htmlFor="tool-condition">{t("Condition")}</FieldLabel>
                 <Select value={input.condition} onValueChange={(v) => set("condition", v as Condition)}>
                   <SelectTrigger id="tool-condition" className="w-full">
                     <SelectValue />
@@ -107,7 +109,7 @@ export function ToolDialog({
                   <SelectContent>
                     {Object.entries(CONDITIONS).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        {t(label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -115,14 +117,14 @@ export function ToolDialog({
               </Field>
             </div>
             <Field>
-              <FieldLabel htmlFor="tool-description">Short description</FieldLabel>
+              <FieldLabel htmlFor="tool-description">{t("Short description")}</FieldLabel>
               <Textarea
                 id="tool-description"
                 rows={3}
                 maxLength={500}
                 value={input.description}
                 onChange={(e) => set("description", e.target.value)}
-                placeholder="18V, two batteries, charger included."
+                placeholder={t("18V, two batteries, charger included.")}
               />
             </Field>
             <LocationField value={input.location} onChange={(location) => set("location", location)} />
@@ -130,11 +132,11 @@ export function ToolDialog({
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">
-                Cancel
+                {t("Cancel")}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving..." : submitLabel}
+              {busy ? t("Saving...") : submitLabel}
             </Button>
           </DialogFooter>
         </form>
@@ -145,10 +147,11 @@ export function ToolDialog({
 
 function LocationField({ value, onChange }: { value: Location | undefined; onChange: (location: Location) => void }) {
   const { status, locate } = useMyLocation();
+  const t = useT();
   return (
     <Field>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel>Pickup spot</FieldLabel>
+        <FieldLabel>{t("Pickup spot")}</FieldLabel>
         <Button
           type="button"
           variant="ghost"
@@ -156,7 +159,7 @@ function LocationField({ value, onChange }: { value: Location | undefined; onCha
           disabled={status === "asking"}
           onClick={() => locate(onChange)}
         >
-          <LocateFixed /> {status === "asking" ? "Locating..." : "Use my location"}
+          <LocateFixed /> {t(status === "asking" ? "Locating..." : "Use my location")}
         </Button>
       </div>
       <div className="h-48 overflow-hidden rounded-lg border">
@@ -164,9 +167,11 @@ function LocationField({ value, onChange }: { value: Location | undefined; onCha
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <MapPin className="size-3.5" />
-        {status === "denied"
-          ? "Location access was blocked. Click the map instead."
-          : "Click the map to drop a pin. Neighbours see an area within about 100 m, never your exact address."}
+        {t(
+          status === "denied"
+            ? "Location access was blocked. Click the map instead."
+            : "Click the map to drop a pin. Neighbours see an area within about 100 m, never your exact address.",
+        )}
       </p>
     </Field>
   );

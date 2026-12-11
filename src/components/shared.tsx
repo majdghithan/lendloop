@@ -13,12 +13,15 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/UserAvatar";
+import { useT, type T } from "@/lib/i18n";
 
 export type Loan = FunctionReturnType<typeof api.loans.myRequests>[number];
 
 // Runs a Convex call with a busy flag. Errors show as a toast; `success` adds one on success.
 export function useRun() {
   const [busy, setBusy] = useState(false);
+  const t = useT();
+  // `success` is already translated by the caller; server errors are translated here.
   async function run(fn: () => Promise<unknown>, success?: string) {
     setBusy(true);
     try {
@@ -26,7 +29,7 @@ export function useRun() {
       if (success) toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof ConvexError ? String(e.data) : "Something went wrong. Please try again.");
+      toast.error(t(e instanceof ConvexError ? String(e.data) : "Something went wrong. Please try again."));
       return false;
     } finally {
       setBusy(false);
@@ -62,8 +65,9 @@ export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; 
 }
 
 export function ListSkeleton({ rows = 3, grid = false }: { rows?: number; grid?: boolean }) {
+  const t = useT();
   return (
-    <div className={cn("gap-3", grid ? "grid sm:grid-cols-2" : "flex flex-col")} aria-busy="true" aria-label="Loading">
+    <div className={cn("gap-3", grid ? "grid sm:grid-cols-2" : "flex flex-col")} aria-busy="true" aria-label={t("Loading")}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className={grid ? "h-44 rounded-xl" : "h-24 rounded-xl"} />
       ))}
@@ -88,18 +92,19 @@ export function StatusBadge({ tone, children }: { tone: keyof typeof tones; chil
 }
 
 export function LoanStatus({ loan }: { loan: Pick<Loan, "status" | "overdue"> }) {
-  if (loan.overdue) return <StatusBadge tone="red">Overdue</StatusBadge>;
+  const t = useT();
+  if (loan.overdue) return <StatusBadge tone="red">{t("Overdue")}</StatusBadge>;
   const map = {
-    pending: <StatusBadge tone="amber">Pending</StatusBadge>,
-    approved: <StatusBadge tone="green">On loan</StatusBadge>,
-    declined: <StatusBadge tone="grey">Declined</StatusBadge>,
-    returned: <StatusBadge tone="blue">Returned</StatusBadge>,
+    pending: <StatusBadge tone="amber">{t("Pending")}</StatusBadge>,
+    approved: <StatusBadge tone="green">{t("On loan")}</StatusBadge>,
+    declined: <StatusBadge tone="grey">{t("Declined")}</StatusBadge>,
+    returned: <StatusBadge tone="blue">{t("Returned")}</StatusBadge>,
   };
   return map[loan.status];
 }
 
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-export function timeAgo(ms: number, now = Date.now()) {
+export function timeAgo(ms: number, intl = "en", now = Date.now()) {
+  const relative = new Intl.RelativeTimeFormat(intl, { numeric: "auto" });
   const minutes = Math.round((ms - now) / 60_000);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
@@ -107,14 +112,13 @@ export function timeAgo(ms: number, now = Date.now()) {
   return relative.format(Math.round(hours / 24), "day");
 }
 
-const dayFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short" });
 // Loan dates are stored as YYYY-MM-DD; format without a timezone shift.
-export function formatDay(day: string) {
+export function formatDay(day: string, intl = "en") {
   const [y, m, d] = day.split("-").map(Number);
-  return dayFormat.format(new Date(y, m - 1, d));
+  return new Intl.DateTimeFormat(intl, { day: "numeric", month: "short" }).format(new Date(y, m - 1, d));
 }
-export function formatRange(start: string, end: string) {
-  return start === end ? formatDay(start) : `${formatDay(start)} to ${formatDay(end)}`;
+export function formatRange(start: string, end: string, t: T) {
+  return start === end ? formatDay(start, t.intl) : t("{start} to {end}", { start: formatDay(start, t.intl), end: formatDay(end, t.intl) });
 }
 
 const activityLabel = {
@@ -125,6 +129,7 @@ const activityLabel = {
 };
 
 function Activity({ items }: { items: Loan["activity"] }) {
+  const t = useT();
   if (items.length === 0) return null;
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -134,7 +139,7 @@ function Activity({ items }: { items: Loan["activity"] }) {
         return (
           <li key={i} className={cn("flex items-center gap-1", failed && "text-destructive")}>
             <Icon className="size-3.5" />
-            {activityLabel[item.kind]} {timeAgo(item.at)}
+            {t(activityLabel[item.kind])} {timeAgo(item.at, t.intl)}
           </li>
         );
       })}
@@ -143,6 +148,7 @@ function Activity({ items }: { items: Loan["activity"] }) {
 }
 
 export function LoanCard({ loan, who, person, children }: { loan: Loan; who: string; person: { name: string; imageUrl?: string }; children?: ReactNode }) {
+  const t = useT();
   return (
     <Card className="py-0">
       <CardContent className="flex flex-wrap items-start justify-between gap-4 p-5">
@@ -155,7 +161,7 @@ export function LoanCard({ loan, who, person, children }: { loan: Loan; who: str
           </div>
           <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarRange className="size-3.5" />
-            {who} · {formatRange(loan.startDate, loan.endDate)}
+            {who} · {formatRange(loan.startDate, loan.endDate, t)}
           </p>
           <Activity items={loan.activity} />
           </div>

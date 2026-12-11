@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -28,6 +29,7 @@ export default function ToolsPage() {
   const counts = useQuery(api.tools.categoryCounts) ?? {};
   const me = useQuery(api.users.me);
   const { location: you, status, locate } = useMyLocation();
+  const t = useT();
   const loading = pageStatus === "LoadingFirstPage";
   const total = category ? counts[category] : Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -41,18 +43,18 @@ export default function ToolsPage() {
   return (
     <>
       <PageHeader
-        title="All tools"
-        description="Everything your neighbours are lending. Pick a category or browse the map."
+        title={t("All tools")}
+        description={t("Everything your neighbours are lending. Pick a category or browse the map.")}
         action={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => locate()} disabled={status === "asking"}>
-              <LocateFixed /> {you ? "Near you" : status === "asking" ? "Locating..." : "Sort by distance"}
+              <LocateFixed /> {t(you ? "Near you" : status === "asking" ? "Locating..." : "Sort by distance")}
             </Button>
-            <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as "grid" | "map")} aria-label="View">
-              <ToggleGroupItem value="grid" aria-label="Grid">
+            <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as "grid" | "map")} aria-label={t("Map")}>
+              <ToggleGroupItem value="grid" aria-label={t("Grid")}>
                 <LayoutGrid />
               </ToggleGroupItem>
-              <ToggleGroupItem value="map" aria-label="Map">
+              <ToggleGroupItem value="map" aria-label={t("Map")}>
                 <MapIcon />
               </ToggleGroupItem>
             </ToggleGroup>
@@ -64,32 +66,32 @@ export default function ToolsPage() {
 
       <div className="mt-8 mb-4 flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold tracking-tight">
-          {category ? CATEGORIES[category] : "Everything"}
-          {total !== undefined && <span className="ml-2 text-sm font-normal text-muted-foreground">{total}</span>}
+          {t(category ? CATEGORIES[category] : "Everything")}
+          {total !== undefined && <span className="ms-2 text-sm font-normal text-muted-foreground">{total}</span>}
         </h2>
         {category && (
           <Button variant="ghost" size="sm" onClick={() => setCategory("")}>
-            <X /> Clear filter
+            <X /> {t("Clear filter")}
           </Button>
         )}
       </div>
       {status === "denied" && (
-        <p className="mb-4 text-sm text-muted-foreground">Location access was blocked, so tools are shown newest first.</p>
+        <p className="mb-4 text-sm text-muted-foreground">{t("Location access was blocked, so tools are shown newest first.")}</p>
       )}
 
       {loading ? (
         <ListSkeleton grid rows={4} />
       ) : tools.length === 0 ? (
-        <EmptyState icon={PackageSearch} title="Nothing here yet">
-          No tools in this category. Try another one, or list something yourself.
+        <EmptyState icon={PackageSearch} title={t("Nothing here yet")}>
+          {t("No tools in this category. Try another one, or list something yourself.")}
         </EmptyState>
       ) : view === "map" ? (
         <div className="h-[560px] overflow-hidden rounded-2xl border">
           <ToolsMap
             you={you}
             tools={tools
-              .filter((t) => t.location)
-              .map((t) => ({ id: t._id, location: t.location!, available: t.available, popup: <MapPopup tool={t} you={you} /> }))}
+              .filter((tool) => tool.location)
+              .map((tool) => ({ id: tool._id, location: tool.location!, available: tool.available, popup: <MapPopup tool={tool} you={you} /> }))}
           />
         </div>
       ) : (
@@ -104,11 +106,10 @@ export default function ToolsPage() {
       {!loading && tools.length > 0 && pageStatus !== "Exhausted" && (
         <div className="mt-8 flex flex-col items-center gap-2">
           <Button variant="outline" onClick={() => loadMore(PAGE_SIZE)} disabled={pageStatus === "LoadingMore"}>
-            {pageStatus === "LoadingMore" ? "Loading..." : "Load more tools"}
+            {t(pageStatus === "LoadingMore" ? "Loading..." : "Load more tools")}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Showing {tools.length}
-            {total ? ` of ${total}` : ""}
+            {total ? t("Showing {n} of {total}", { n: tools.length, total }) : t("Showing {n}", { n: tools.length })}
           </p>
         </div>
       )}
@@ -119,17 +120,18 @@ export default function ToolsPage() {
 function ToolCard({ tool, you, isAdmin }: { tool: Tool; you: { lat: number; lng: number } | null; isAdmin: boolean }) {
   const remove = useMutation(api.tools.remove);
   const { run, busy } = useRun();
+  const t = useT();
   return (
     <Card className="h-full gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md">
       <div className="relative aspect-[16/10] bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element -- local, already sized */}
         <img src={categoryImage(tool.category)} alt="" className="h-full w-full object-cover" />
-        <span className="absolute top-3 left-3">
-          {tool.available ? <StatusBadge tone="green">Available</StatusBadge> : <StatusBadge tone="amber">On loan</StatusBadge>}
+        <span className="absolute top-3 start-3">
+          {tool.available ? <StatusBadge tone="green">{t("Available")}</StatusBadge> : <StatusBadge tone="amber">{t("On loan")}</StatusBadge>}
         </span>
         {you && tool.location && (
-          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm">
-            <MapPin className="size-3" /> {formatDistance(distanceKm(you, tool.location))}
+          <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm">
+            <MapPin className="size-3" /> {formatDistance(distanceKm(you, tool.location), t)}
           </span>
         )}
       </div>
@@ -137,16 +139,16 @@ function ToolCard({ tool, you, isAdmin }: { tool: Tool; you: { lat: number; lng:
         <div>
           <p className="font-semibold leading-tight">{tool.name}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {CATEGORIES[tool.category]} · {CONDITIONS[tool.condition]}
+            {t(CATEGORIES[tool.category])} · {t(CONDITIONS[tool.condition])}
           </p>
         </div>
         {tool.description && <p className="line-clamp-2 text-sm text-muted-foreground">{tool.description}</p>}
         <div className="mt-auto flex items-center gap-2 pt-3">
           <UserAvatar name={tool.owner.name} imageUrl={tool.owner.imageUrl} className="size-7" />
-          <span className="text-sm">{tool.isMine ? "You" : tool.owner.name}</span>
+          <span className="text-sm">{tool.isMine ? t("You") : tool.owner.name}</span>
           {tool.owner.trustedLender && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-700" title="Trusted Lender">
-              <BadgeCheck className="size-4" /> Trusted
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-700" title={t("Trusted Lender")}>
+              <BadgeCheck className="size-4" /> {t("Trusted")}
             </span>
           )}
         </div>
@@ -156,13 +158,13 @@ function ToolCard({ tool, you, isAdmin }: { tool: Tool; you: { lat: number; lng:
           {!tool.isMine && <RequestDialog toolId={tool._id} toolName={tool.name} className="flex-1" />}
           {isAdmin && (
             <ConfirmButton
-              title={`Remove "${tool.name}"?`}
-              description="The listing disappears for everyone and its pending requests are declined. This can't be undone."
-              confirmLabel="Remove listing"
+              title={t('Remove "{name}"?', { name: tool.name })}
+              description={t("The listing disappears for everyone and its pending requests are declined. This can't be undone.")}
+              confirmLabel={t("Remove listing")}
               disabled={busy}
-              onConfirm={() => run(() => remove({ toolId: tool._id }), `Removed "${tool.name}"`)}
+              onConfirm={() => run(() => remove({ toolId: tool._id }), t('Removed "{name}"', { name: tool.name }))}
             >
-              Remove
+              {t("Remove")}
             </ConfirmButton>
           )}
         </div>
@@ -172,6 +174,7 @@ function ToolCard({ tool, you, isAdmin }: { tool: Tool; you: { lat: number; lng:
 }
 
 function MapPopup({ tool, you }: { tool: Tool; you: { lat: number; lng: number } | null }) {
+  const t = useT();
   return (
     <div className="w-56 space-y-2 font-sans">
       {/* eslint-disable-next-line @next/next/no-img-element -- local, already sized */}
@@ -179,13 +182,13 @@ function MapPopup({ tool, you }: { tool: Tool; you: { lat: number; lng: number }
       <div>
         <p className="text-sm font-semibold leading-tight">{tool.name}</p>
         <p className="text-xs text-muted-foreground">
-          {CATEGORIES[tool.category]} · {tool.available ? "Available" : "On loan"}
-          {you && tool.location && ` · ${formatDistance(distanceKm(you, tool.location))}`}
+          {t(CATEGORIES[tool.category])} · {t(tool.available ? "Available" : "On loan")}
+          {you && tool.location && ` · ${formatDistance(distanceKm(you, tool.location), t)}`}
         </p>
       </div>
       <div className="flex items-center gap-2">
         <UserAvatar name={tool.owner.name} imageUrl={tool.owner.imageUrl} className="size-6" />
-        <span className="text-xs">{tool.isMine ? "You" : tool.owner.name}</span>
+        <span className="text-xs">{tool.isMine ? t("You") : tool.owner.name}</span>
       </div>
       {!tool.isMine && <RequestDialog toolId={tool._id} toolName={tool.name} className="w-full" />}
     </div>

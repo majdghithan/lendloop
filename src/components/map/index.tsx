@@ -1,5 +1,6 @@
 "use client";
 
+import type { T } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +41,6 @@ export function distanceKm(a: Location, b: Location) {
   return 12_742 * Math.asin(Math.sqrt(h));
 }
 
-export function formatDistance(km: number) {
-  return km < 1 ? `${Math.max(100, Math.round(km * 10) * 100)} m away` : `${km.toFixed(1)} km away`;
+export function formatDistance(km: number, t: T) {
+  return km < 1 ? t("{d} m away", { d: Math.max(100, Math.round(km * 10) * 100) }) : t("{d} km away", { d: km.toFixed(1) });
 }

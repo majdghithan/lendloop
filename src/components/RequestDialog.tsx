@@ -1,8 +1,10 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import type { DateRange } from "react-day-picker";
+import { arSA } from "react-day-picker/locale";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { formatRange, useRun } from "@/components/shared";
@@ -30,6 +32,7 @@ export function RequestDialog({ toolId, toolName, className }: { toolId: Id<"too
   const [range, setRange] = useState<DateRange | undefined>();
   const request = useMutation(api.loans.request);
   const { run, busy } = useRun();
+  const t = useT();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -38,7 +41,7 @@ export function RequestDialog({ toolId, toolName, className }: { toolId: Id<"too
 
   async function send() {
     if (!start || !end) return;
-    const ok = await run(() => request({ toolId, startDate: start, endDate: end }), "Request sent. Track it under My requests.");
+    const ok = await run(() => request({ toolId, startDate: start, endDate: end }), t("Request sent. Track it under My requests."));
     if (ok) setOpen(false);
   }
 
@@ -52,24 +55,24 @@ export function RequestDialog({ toolId, toolName, className }: { toolId: Id<"too
     >
       <DialogTrigger asChild>
         <Button size="sm" className={className}>
-          Request to borrow
+          {t("Request to borrow")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Borrow {toolName}</DialogTitle>
-          <DialogDescription>Pick the days you need it. The owner approves or declines.</DialogDescription>
+          <DialogTitle>{t("Borrow {name}", { name: toolName })}</DialogTitle>
+          <DialogDescription>{t("Pick the days you need it. The owner approves or declines.")}</DialogDescription>
         </DialogHeader>
-        <Calendar mode="range" selected={range} onSelect={setRange} disabled={{ before: today }} className="mx-auto rounded-lg border" />
+        <Calendar mode="range" selected={range} onSelect={setRange} disabled={{ before: today }} locale={t.locale === "ar" ? arSA : undefined} dir={t.locale === "ar" ? "rtl" : "ltr"} className="mx-auto rounded-lg border" />
         <p className="text-center text-sm text-muted-foreground" aria-live="polite">
-          {start && end ? formatRange(start, end) : "No dates selected"}
+          {start && end ? formatRange(start, end, t) : t("No dates selected")}
         </p>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{t("Cancel")}</Button>
           </DialogClose>
           <Button onClick={send} disabled={!start || busy}>
-            {busy ? "Sending..." : "Send request"}
+            {t(busy ? "Sending..." : "Send request")}
           </Button>
         </DialogFooter>
       </DialogContent>

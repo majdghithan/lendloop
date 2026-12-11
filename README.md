@@ -62,6 +62,10 @@ Starting from nothing? Follow [Local setup](#local-setup) below (about 10 minute
 | `/incoming` | Requests on your tools: approve, decline, mark returned. Same activity line. |
 | `/admin` | Admins only: mark lenders as Trusted Lender and see all loans. Admins also get a "Remove listing" button on `/tools`. |
 
+**Arabic and English:** a language switch in every header turns the whole app into Arabic with a
+right-to-left layout (Tajawal for Arabic text, Geist for Latin). Translations live in
+`src/lib/i18n.tsx`, keyed by the English text, so a missing translation falls back to English.
+
 **Everywhere:** a notification bell (requests, approvals, declines, returns, with an unread count) and
 a **Get the app** button. LendLoop is an installable PWA, and it offers to install itself once on first visit.
 
@@ -290,6 +294,7 @@ src/
   components/ui/       shadcn/ui components
   components/map/      Leaflet maps, loaded client-only
   components/          tool dialog, request dialog, category tiles, bell, install modal, avatars
+  lib/i18n.tsx         English/Arabic translations, language switch, RTL
 public/images/         category photos and demo avatars (licences in public/images/CREDITS.md)
 n8n/
   docker-compose.yml   n8n (+ optional Cloudflare quick tunnel)
@@ -474,3 +479,10 @@ those pages is covered by the tests above.
   accounts; real users show their own Clerk profile photo.
 - Maps use Leaflet with OpenStreetMap tiles. OSM's tile servers are fine for a demo but not for heavy
   production traffic, so in production I'd switch to a hosted tile provider (MapTiler, Stadia, Mapbox).
+
+---
+
+## License
+
+LendLoop is open source under the [MIT License](LICENSE). Photos keep their own licences, listed in
+[`public/images/CREDITS.md`](public/images/CREDITS.md). Tajawal and Geist are under the SIL Open Font License.

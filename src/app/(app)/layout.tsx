@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Download } from "lucide-react";
@@ -10,6 +11,7 @@ import { api } from "../../../convex/_generated/api";
 import { ListSkeleton } from "@/components/shared";
 import { InstallApp } from "@/components/InstallApp";
 import { Footer } from "@/components/Footer";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { Logo } from "@/components/Logo";
 import { NotificationsBell } from "@/components/NotificationsBell";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ const links = [
 
 function Nav() {
   const pathname = usePathname();
+  const t = useT();
   const me = useQuery(api.users.me);
   const items = me?.isAdmin ? [...links, { href: "/admin", label: "Admin" }] : links;
   return (
@@ -40,7 +43,7 @@ function Nav() {
               active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {link.label}
+            {t(link.label)}
           </Link>
         );
       })}
@@ -49,6 +52,7 @@ function Nav() {
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [installOpen, setInstallOpen] = useState(false);
   return (
     <div className="min-h-screen">
@@ -57,12 +61,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Logo />
           <div className="flex items-center gap-1.5">
             <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setInstallOpen(true)}>
-              <Download /> Get the app
+              <Download /> {t("Get the app")}
             </Button>
             <Authenticated>
               <NotificationsBell />
             </Authenticated>
-            <span className="ml-1.5 flex">
+            <LanguageToggle />
+            <span className="ms-1.5 flex">
               <UserButton />
             </span>
           </div>
@@ -79,7 +84,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </AuthLoading>
         <Unauthenticated>
           <p className="text-sm text-muted-foreground">
-            Your session could not be verified with the backend. Try signing out and in again.
+            {t("Your session could not be verified with the backend. Try signing out and in again.")}
           </p>
         </Unauthenticated>
         <Authenticated>{children}</Authenticated>

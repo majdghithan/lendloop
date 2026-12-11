@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Bell, Download, MapPin, Share, SquarePlus, Zap } from "lucide-react";
@@ -23,6 +24,7 @@ export function InstallApp({ open, onOpenChange }: { open: boolean; onOpenChange
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
@@ -70,14 +72,14 @@ export function InstallApp({ open, onOpenChange }: { open: boolean; onOpenChange
           <Image src="/icons/icon-192.png" alt="" width={64} height={64} className="rounded-2xl shadow-lg ring-1 ring-white/20" />
           <div>
             <p className="text-lg font-semibold">LendLoop</p>
-            <p className="text-sm text-white/80">Borrow and lend with neighbours</p>
+            <p className="text-sm text-white/80">{t("Borrow and lend with neighbours")}</p>
           </div>
         </div>
         <div className="px-6">
-          <DialogHeader className="text-left">
-            <DialogTitle>{installed ? "LendLoop is installed" : "Install the LendLoop app"}</DialogTitle>
+          <DialogHeader className="text-start">
+            <DialogTitle>{t(installed ? "LendLoop is installed" : "Install the LendLoop app")}</DialogTitle>
             <DialogDescription>
-              {installed ? "You're using the installed app. Nice." : "Add LendLoop to your home screen. It's free and takes a few seconds."}
+              {t(installed ? "You're using the installed app. Nice." : "Add LendLoop to your home screen. It's free and takes a few seconds.")}
             </DialogDescription>
           </DialogHeader>
           <ul className="mt-4 space-y-3">
@@ -86,7 +88,7 @@ export function InstallApp({ open, onOpenChange }: { open: boolean; onOpenChange
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
                   <Icon className="size-4" />
                 </span>
-                {text}
+                {t(text)}
               </li>
             ))}
           </ul>
@@ -94,13 +96,13 @@ export function InstallApp({ open, onOpenChange }: { open: boolean; onOpenChange
             <div className="mt-5 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
               {isIos ? (
                 <p className="flex flex-wrap items-center gap-1">
-                  In Safari, tap <Share className="inline size-4" /> <b className="text-foreground">Share</b>, then
-                  <SquarePlus className="inline size-4" /> <b className="text-foreground">Add to Home Screen</b>.
+                  {t("In Safari, tap")} <Share className="inline size-4" /> <b className="text-foreground">{t("Share")}</b>{t(", then")}{" "}
+                  <SquarePlus className="inline size-4" /> <b className="text-foreground">{t("Add to Home Screen")}</b>.
                 </p>
               ) : (
                 <p>
-                  Use the install icon in your browser&apos;s address bar, or <b className="text-foreground">Install LendLoop</b> in the
-                  browser menu. (Over plain http, some browsers only offer this on localhost.)
+                  {t("Use the install icon in your browser's address bar, or")} <b className="text-foreground">{t("Install LendLoop")}</b>{" "}
+                  {t("in the browser menu. (Over plain http, some browsers only offer this on localhost.)")}
                 </p>
               )}
             </div>
@@ -108,11 +110,11 @@ export function InstallApp({ open, onOpenChange }: { open: boolean; onOpenChange
         </div>
         <DialogFooter className="border-t bg-muted/30 px-6 py-4">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {installed ? "Close" : "Not now"}
+            {t(installed ? "Close" : "Not now")}
           </Button>
           {!installed && prompt && (
             <Button onClick={install}>
-              <Download /> Install app
+              <Download /> {t("Install app")}
             </Button>
           )}
         </DialogFooter>

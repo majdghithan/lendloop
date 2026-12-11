@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -30,6 +31,7 @@ export function ConfirmButton({
   disabled?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -43,7 +45,7 @@ export function ConfirmButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>

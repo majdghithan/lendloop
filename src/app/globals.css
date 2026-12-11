@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-sans);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-geist), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-geist), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -156,3 +156,13 @@
 }
 .leaflet-container { font: inherit; }
 .leaflet-popup-content-wrapper { border-radius: var(--radius-lg); }
+
+/* Arabic first in RTL: Geist's local fallback (Arial) has Arabic letters, so with Geist first the
+   browser would draw Arabic in Arial and never load Tajawal. */
+[dir="rtl"] body, [dir="rtl"] .font-sans { font-family: var(--font-arabic), var(--font-geist), ui-sans-serif, system-ui, sans-serif; }
+/* Arabic: no negative letter-spacing (it breaks joined letters), a touch more line height. */
+[dir="rtl"] .tracking-tight { letter-spacing: 0; }
+[dir="rtl"] body { line-height: 1.6; }
+/* Maps stay left-to-right so tiles and controls line up. */
+[dir="rtl"] .leaflet-container { direction: ltr; }
+[dir="rtl"] .leaflet-popup-content { direction: rtl; text-align: right; }

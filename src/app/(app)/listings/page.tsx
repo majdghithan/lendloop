@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { PackagePlus, Pencil, Plus } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
@@ -17,21 +18,22 @@ export default function ListingsPage() {
   const update = useMutation(api.tools.update);
   const remove = useMutation(api.tools.remove);
   const { run, busy } = useRun();
+  const t = useT();
 
   return (
     <>
       <PageHeader
-        title="My listings"
-        description="Tools you lend out."
+        title={t("My listings")}
+        description={t("Tools you lend out.")}
         action={
           <ToolDialog
-            title="List a tool"
-            description="Neighbours see it under All tools and can ask to borrow it."
-            submitLabel="List it"
-            onSubmit={(input) => run(() => create(input), `Listed "${input.name}"`)}
+            title={t("List a tool")}
+            description={t("Neighbours see it under All tools and can ask to borrow it.")}
+            submitLabel={t("List it")}
+            onSubmit={(input) => run(() => create(input), t('Listed "{name}"', { name: input.name }))}
             trigger={
               <Button>
-                <Plus /> List a tool
+                <Plus /> {t("List a tool")}
               </Button>
             }
           />
@@ -41,8 +43,8 @@ export default function ListingsPage() {
       {tools === undefined ? (
         <ListSkeleton />
       ) : tools.length === 0 ? (
-        <EmptyState icon={PackagePlus} title="You haven't listed anything yet">
-          The drill in your shed could save a neighbour a trip to the shop. Use “List a tool” to add it.
+        <EmptyState icon={PackagePlus} title={t("You haven't listed anything yet")}>
+          {t("The drill in your shed could save a neighbour a trip to the shop. Use “List a tool” to add it.")}
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -56,35 +58,35 @@ export default function ListingsPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{tool.name}</span>
-                        {tool.available ? <StatusBadge tone="green">Available</StatusBadge> : <StatusBadge tone="amber">On loan</StatusBadge>}
+                        {tool.available ? <StatusBadge tone="green">{t("Available")}</StatusBadge> : <StatusBadge tone="amber">{t("On loan")}</StatusBadge>}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {CATEGORIES[tool.category]} · {CONDITIONS[tool.condition]}
+                        {t(CATEGORIES[tool.category])} · {t(CONDITIONS[tool.condition])}
                         {tool.description && ` · ${tool.description}`}
                       </p>
                     </div>
                   </div>
                   <div className="flex gap-2">
                     <ToolDialog
-                      title={`Edit ${tool.name}`}
-                      description="Changes show up for everyone straight away."
-                      submitLabel="Save changes"
+                      title={t("Edit {name}", { name: tool.name })}
+                      description={t("Changes show up for everyone straight away.")}
+                      submitLabel={t("Save changes")}
                       initial={{ name: tool.name, category: tool.category, condition: tool.condition, description: tool.description, location: tool.location }}
-                      onSubmit={(input) => run(() => update({ toolId: tool._id, ...input }), "Changes saved")}
+                      onSubmit={(input) => run(() => update({ toolId: tool._id, ...input }), t("Changes saved"))}
                       trigger={
                         <Button variant="outline" size="sm">
-                          <Pencil /> Edit
+                          <Pencil /> {t("Edit")}
                         </Button>
                       }
                     />
                     <ConfirmButton
-                      title={`Delete "${tool.name}"?`}
-                      description="It disappears from All tools and any pending requests for it are declined. This can't be undone."
-                      confirmLabel="Delete tool"
+                      title={t('Delete "{name}"?', { name: tool.name })}
+                      description={t("It disappears from All tools and any pending requests for it are declined. This can't be undone.")}
+                      confirmLabel={t("Delete tool")}
                       disabled={busy}
-                      onConfirm={() => run(() => remove({ toolId: tool._id }), `Deleted "${tool.name}"`)}
+                      onConfirm={() => run(() => remove({ toolId: tool._id }), t('Deleted "{name}"', { name: tool.name }))}
                     >
-                      Delete
+                      {t("Delete")}
                     </ConfirmButton>
                   </div>
                 </CardContent>

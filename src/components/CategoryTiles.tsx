@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { ChevronRight } from "lucide-react";
 import { CATEGORIES, type Category } from "../../convex/model";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export function CategoryTiles({
   selected: Category | "";
   onSelect: (category: Category | "") => void;
 }) {
+  const t = useT();
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {(Object.keys(CATEGORIES) as Category[]).map((category) => {
@@ -39,7 +41,7 @@ export function CategoryTiles({
             onClick={() => onSelect(active ? "" : category)}
             aria-pressed={active}
             className={cn(
-              "group relative h-28 overflow-hidden rounded-2xl text-left text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "group relative h-28 overflow-hidden rounded-2xl text-start text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               active && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
               selected && !active && "opacity-60 hover:opacity-100",
             )}
@@ -48,18 +50,18 @@ export function CategoryTiles({
             <img
               src={categoryImage(category)}
               alt=""
-              className="absolute inset-y-0 right-0 h-full w-3/5 object-cover transition-transform duration-500 group-hover:scale-105"
+              className="absolute inset-y-0 end-0 h-full w-3/5 object-cover transition-transform duration-500 group-hover:scale-105"
             />
-            <span className={cn("absolute inset-0 bg-gradient-to-r to-transparent", tone[category])} />
+            <span className={cn("absolute inset-0 bg-gradient-to-r to-transparent rtl:bg-gradient-to-l", tone[category])} />
             <span className="relative flex h-full flex-col justify-between p-4">
               <span>
-                <span className="block text-base font-semibold leading-tight drop-shadow-sm">{CATEGORIES[category]}</span>
+                <span className="block text-base font-semibold leading-tight drop-shadow-sm">{t(CATEGORIES[category])}</span>
                 <span className="mt-0.5 block text-xs text-white/80">
-                  {count} {count === 1 ? "tool" : "tools"}
+                  {t.locale === "ar" ? t("{n} tools", { n: count }) : `${count} ${count === 1 ? "tool" : "tools"}`}
                 </span>
               </span>
               <span className="inline-flex w-fit items-center gap-0.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-foreground shadow-sm">
-                {active ? "Showing" : "Browse"} <ChevronRight className="size-3.5" />
+                {t(active ? "Showing" : "Browse")} <ChevronRight className="size-3.5 rtl:rotate-180" />
               </span>
             </span>
           </button>
